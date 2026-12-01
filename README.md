@@ -199,6 +199,18 @@ if (hostPlatform.isOs(OperatingSystem.WINDOWS) && hostPlatform.isArch(Architectu
 > For testing or cross-platform evaluation, you can override the detected host environment via Gradle project
 > properties without modifying JVM system properties: `-PhostPlatform.osName="Linux" -PhostPlatform.osArch="aarch64"`.
 
+#### Supported platforms
+
+| HostPlatform     | OperatingSystem | Architecture | classifier      |
+|:-----------------|:----------------|:-------------|:----------------|
+| `LINUX_X86_64`   | `LINUX`         | `X86_64`     | `linux_amd64`   |
+| `LINUX_ARM64`    | `LINUX`         | `ARM64`      | `linux_arm64`   |
+| `MACOS_X86_64`   | `MACOS`         | `X86_64`     | `macos_amd64`   |
+| `MACOS_ARM64`    | `MACOS`         | `ARM64`      | `macos_arm64`   |
+| `WINDOWS_X86_64` | `WINDOWS`       | `X86_64`     | `windows_amd64` |
+| `WINDOWS_ARM64`  | `WINDOWS`       | `ARM64`      | `windows_arm64` |
+| `UNKNOWN`        | `UNKNOWN`       | `UNKNOWN`    | `unknown`       |
+
 ### Usage of `plugin-web-embed`
 
 This module provides two complementary plugins designed for monorepo setups where a JVM backend embeds a compiled
