@@ -1,9 +1,4 @@
-plugins {
-  `kotlin-dsl`
-  `maven-publish`
-}
-
-version = "1.0.2"
+version = "1.0.3"
 
 dependencies {
   implementation(libs.node.gradle.plugin)

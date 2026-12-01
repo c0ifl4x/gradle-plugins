@@ -1,9 +1,4 @@
-plugins {
-  `kotlin-dsl`
-  `maven-publish`
-}
-
-version = "3.2.1"
+version = "3.2.2"
 
 gradlePlugin {
   website.set("https://github.com/c0ifl4x/gradle-plugins")
