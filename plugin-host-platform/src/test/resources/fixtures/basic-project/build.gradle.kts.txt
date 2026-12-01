@@ -1,0 +1,43 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.TaskAction
+import pl.miloszgilga.hostplatform.Architecture
+import pl.miloszgilga.hostplatform.HostPlatform
+import pl.miloszgilga.hostplatform.OperatingSystem
+
+plugins {
+  java
+  id("pl.miloszgilga.gradle.host-platform")
+}
+
+hostPlatform {
+  on(HostPlatform.MACOS_X86_64) {
+    implementation(project(":native-macos-x64"))
+  }
+  onOs(OperatingSystem.LINUX) {
+    implementation(project(":native-linux"))
+  }
+  onArch(Architecture.ARM64) {
+    implementation(project(":native-arm64"))
+  }
+}
+
+abstract class PrintPlatformInfoTask : DefaultTask() {
+  @get:Input
+  abstract val platformName: Property<String>
+
+  @get:Input
+  abstract val classifierName: Property<String>
+
+  @TaskAction
+  fun execute() {
+    println("RESOLVED_PLATFORM=${platformName.get()}")
+    println("RESOLVED_CLASSIFIER=${classifierName.get()}")
+  }
+}
+
+tasks.register<PrintPlatformInfoTask>("printPlatformInfo") {
+  platformName.set(hostPlatform.current.name)
+  classifierName.set(hostPlatform.current.classifier)
+}

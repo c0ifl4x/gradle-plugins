@@ -1,5 +1,6 @@
 GRADLEW := ./gradlew
 PLUGINS := esp-idf \
+           host-platform \
            web-embed
 
 .PHONY: all $(PLUGINS)

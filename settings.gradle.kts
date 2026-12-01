@@ -10,4 +10,5 @@ dependencyResolutionManagement {
 }
 
 include("plugin-esp-idf")
+include("plugin-host-platform")
 include("plugin-web-embed")
