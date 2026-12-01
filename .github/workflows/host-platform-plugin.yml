@@ -1,0 +1,35 @@
+name: Publish host-platform-plugin
+
+on:
+  push:
+    branches:
+      - 'master'
+    paths:
+      - 'plugin-host-platform/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/libs.versions.toml'
+      - '.github/workflows/host-platform-plugin.yml'
+      - '.github/workflows/_reusable-plugin-ci.yml'
+    tags:
+      - 'host-platform-v*'
+  pull_request:
+    branches:
+      - 'master'
+    paths:
+      - 'plugin-host-platform/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/libs.versions.toml'
+      - '.github/workflows/host-platform-plugin.yml'
+      - '.github/workflows/_reusable-plugin-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  ci:
+    uses: ./.github/workflows/_reusable-plugin-ci.yml
+    with:
+      module: plugin-host-platform
+    secrets: inherit
