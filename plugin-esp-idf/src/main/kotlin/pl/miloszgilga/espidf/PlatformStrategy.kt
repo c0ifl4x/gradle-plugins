@@ -32,7 +32,7 @@ internal class WindowsStrategy : PlatformStrategy {
         )
       )
       $finalCommand
-      """.trimIndent().replace("\n", " & ")
+      """.trimIndent().replace("\n", " && ")
     } else {
       finalCommand
     }
