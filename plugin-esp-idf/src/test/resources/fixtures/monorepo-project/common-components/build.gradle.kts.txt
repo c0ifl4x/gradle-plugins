@@ -1,0 +1,3 @@
+plugins {
+  id("pl.miloszgilga.gradle.esp-idf-components")
+}

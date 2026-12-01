@@ -1,0 +1,14 @@
+plugins {
+  id("pl.miloszgilga.gradle.esp-idf")
+}
+
+espIdf {
+  chip.set("esp32c3")
+  appVersion.set("1.0.0")
+  binaryName.set("test-fw.bin")
+  extraComponentDirs.from(rootProject.file("vendor-components"))
+}
+
+dependencies {
+  espComponents(project(":common-components"))
+}

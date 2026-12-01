@@ -1,0 +1,8 @@
+plugins {
+  id("pl.miloszgilga.gradle.esp-idf")
+}
+
+espIdf {
+  chip.set("esp32s3")
+  appVersion.set("2.1.0-test")
+}

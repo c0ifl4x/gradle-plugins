@@ -29,7 +29,7 @@ class EspIdfPluginTest {
       "runFirmware",
       "eraseFlash",
       "cleanFirmware",
-      "generateDocs"
+      "generateDocs",
     )
 
     // when
@@ -106,7 +106,7 @@ class EspIdfPluginTest {
     assertFalse(outgoingConfig.isCanBeResolved)
     assertEquals(
       "esp-idf-components",
-      outgoingConfig.attributes.getAttribute(Category.CATEGORY_ATTRIBUTE)?.name
+      outgoingConfig.attributes.getAttribute(Category.CATEGORY_ATTRIBUTE)?.name,
     )
     assertTrue(outgoingConfig.artifacts.files.contains(project.projectDir))
   }
@@ -115,39 +115,23 @@ class EspIdfPluginTest {
   @DisabledOnOs(OS.WINDOWS)
   fun `WslUsbAttacher binds unshared device via UAC and attaches it to WSL2`(@TempDir tempDir: File) {
     // given
-    val procVersion = File(tempDir, "proc_version").apply {
-      writeText("Linux version 5.15.153.1-microsoft-standard-WSL2")
-    }
+    val procVersion = copyFixture("fixtures/wsl-usb/proc_version", File(tempDir, "proc_version"))
     val fakeSerialPort = File(tempDir, "ttyACM0").apply { writeText("") }
     val callLog = File(tempDir, "calls.log")
+    val replacements = mapOf("{{CALL_LOG_PATH}}" to callLog.absolutePath)
 
-    val mockUsbipd = File(tempDir, "usbipd.exe").apply {
-      writeText(
-        """
-        #!/usr/bin/env bash
-        echo "usbipd $*" >> "${callLog.absolutePath}"
-        if [ "$1" = "list" ]; then
-          cat << 'EOF'
-        Connected:
-        BUSID  VID:PID    DEVICE                                                        STATE
-        1-2    046d:c52b  Logitech USB Input Device                                     Not shared
-        16-2   303a:1001  USB JTAG/serial debug unit                                    Not shared
-        EOF
-        fi
-        """.trimIndent()
-      )
-      setExecutable(true)
-    }
-
-    val mockPowershell = File(tempDir, "powershell.exe").apply {
-      writeText(
-        """
-        #!/usr/bin/env bash
-        echo "powershell $*" >> "${callLog.absolutePath}"
-        """.trimIndent()
-      )
-      setExecutable(true)
-    }
+    val mockUsbipd = copyFixture(
+      resourcePath = "fixtures/wsl-usb/usbipd.exe",
+      targetFile = File(tempDir, "usbipd.exe"),
+      replacements = replacements,
+      executable = true,
+    )
+    val mockPowershell = copyFixture(
+      resourcePath = "fixtures/wsl-usb/powershell.exe",
+      targetFile = File(tempDir, "powershell.exe"),
+      replacements = replacements,
+      executable = true,
+    )
 
     val logger = Logging.getLogger(EspIdfPluginTest::class.java)
 
@@ -158,7 +142,7 @@ class EspIdfPluginTest {
       logger = logger,
       procVersionFile = procVersion,
       usbipdOverride = mockUsbipd.absolutePath,
-      powershellBin = mockPowershell.absolutePath
+      powershellBin = mockPowershell.absolutePath,
     )
 
     // then
@@ -195,5 +179,26 @@ class EspIdfPluginTest {
     assertEquals("bash", macCmd[0])
     assertEquals("-c", macCmd[1])
     assertEquals("idf.py build", macCmd[2])
+  }
+
+  private fun copyFixture(
+    resourcePath: String,
+    targetFile: File,
+    replacements: Map<String, String> = emptyMap(),
+    executable: Boolean = false,
+  ): File {
+    val stream = requireNotNull(javaClass.classLoader.getResourceAsStream(resourcePath)) {
+      "Missing test resource: $resourcePath"
+    }
+    targetFile.parentFile?.mkdirs()
+    val content = stream.bufferedReader().use { it.readText() }
+    val resolvedContent = replacements.entries.fold(content) { acc, (key, value) ->
+      acc.replace(key, value)
+    }
+    targetFile.writeText(resolvedContent)
+    if (executable) {
+      targetFile.setExecutable(true)
+    }
+    return targetFile
   }
 }

@@ -1,0 +1,2 @@
+rootProject.name = "test-monorepo"
+include(":service:ui", ":service:server")

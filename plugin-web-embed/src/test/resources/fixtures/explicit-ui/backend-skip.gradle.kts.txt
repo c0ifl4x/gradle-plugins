@@ -1,0 +1,9 @@
+plugins {
+  java
+  id("pl.miloszgilga.gradle.web-embed")
+}
+
+webEmbed {
+  uiProject.set(":custom-ui")
+  skip.set(true)
+}

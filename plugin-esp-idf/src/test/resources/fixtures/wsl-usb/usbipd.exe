@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+echo "usbipd $*" >> "{{CALL_LOG_PATH}}"
+if [ "$1" = "list" ]; then
+  cat << 'EOF'
+Connected:
+BUSID  VID:PID    DEVICE                                                        STATE
+1-2    046d:c52b  Logitech USB Input Device                                     Not shared
+16-2   303a:1001  USB JTAG/serial debug unit                                    Not shared
+EOF
+fi

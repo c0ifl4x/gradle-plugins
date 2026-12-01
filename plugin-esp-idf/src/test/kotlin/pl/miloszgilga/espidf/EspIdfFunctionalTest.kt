@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.condition.DisabledOnOs
-import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 
@@ -22,50 +20,26 @@ class EspIdfFunctionalTest {
 
   @BeforeEach
   fun setupMockEnvironment() {
-    // create fake idf.py script that prints arguments and generates dummy output file
-    File(mockBinDir, "idf.py").apply {
-      writeText(
-        """
-        #!/usr/bin/env bash
-        echo "MOCK_IDF_CALLED_WITH: $*"
-        mkdir -p build
-        touch build/test-fw.bin
-        """.trimIndent()
-      )
-      setExecutable(true)
-    }
+    copyFixture("fixtures/mock-bin/idf.py", File(mockBinDir, "idf.py")).setExecutable(true)
+    copyFixture("fixtures/mock-bin/idf.py.bat", File(mockBinDir, "idf.py.bat"))
+    copyFixture("fixtures/mock-bin/export.bat", File(mockBinDir, "export.bat"))
 
-    File(testProjectDir, "settings.gradle.kts").writeText("""rootProject.name = "test-fw"""")
-    File(testProjectDir, "build.gradle.kts").writeText(
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.esp-idf")
-      }
-      espIdf {
-        chip.set("esp32s3")
-        appVersion.set("2.1.0-test")
-      }
-      """.trimIndent()
-    )
-
-    // create sample c source file to test incremental build caching
-    File(testProjectDir, "main").mkdirs()
-    File(testProjectDir, "main/main.c").writeText("void app_main(void) {}")
+    copyFixture("fixtures/single-project/settings.gradle.kts.txt", File(testProjectDir, "settings.gradle.kts"))
+    copyFixture("fixtures/single-project/build.gradle.kts.txt", File(testProjectDir, "build.gradle.kts"))
+    copyFixture("fixtures/single-project/main/main.c", File(testProjectDir, "main/main.c"))
 
     customEnv = System.getenv().toMutableMap().apply {
-      put("PATH", "${mockBinDir.absolutePath}:${get("PATH")}")
+      val pathKey = keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+      val existingPath = get(pathKey).orEmpty()
+      put(pathKey, "${mockBinDir.absolutePath}${File.pathSeparator}$existingPath")
+      put("IDF_PATH", mockBinDir.absolutePath)
     }
   }
 
   @Test
-  @DisabledOnOs(OS.WINDOWS)
   fun `setChip and buildFirmware execute idf commands with configured properties`() {
     // given
-    val runner = GradleRunner.create()
-      .withProjectDir(testProjectDir)
-      .withPluginClasspath()
-      .withEnvironment(customEnv)
-      .withArguments("setChip", "buildFirmware", "--configuration-cache")
+    val runner = createRunner("setChip", "buildFirmware", "--configuration-cache")
 
     // when
     val result = runner.build()
@@ -78,14 +52,9 @@ class EspIdfFunctionalTest {
   }
 
   @Test
-  @DisabledOnOs(OS.WINDOWS)
   fun `buildFirmware supports incremental build and configuration cache reuse`() {
     // given
-    val runner = GradleRunner.create()
-      .withProjectDir(testProjectDir)
-      .withPluginClasspath()
-      .withEnvironment(customEnv)
-      .withArguments("buildFirmware", "--configuration-cache")
+    val runner = createRunner("buildFirmware", "--configuration-cache")
 
     // when
     val firstRun = runner.build()
@@ -101,64 +70,32 @@ class EspIdfFunctionalTest {
   }
 
   @Test
-  @DisabledOnOs(OS.WINDOWS)
   fun `espIdfComponents resolves shared module paths and invalidates cache on component change`() {
     // given
-    val commonDir = File(testProjectDir, "common-components").apply { mkdirs() }
-    val sharedComponentFile = File(commonDir, "mqtt_bus/mqtt_bus.c").apply {
-      parentFile.mkdirs()
-      writeText("void mqtt_bus_init(void) {}")
-    }
-    File(commonDir, "build.gradle.kts").writeText(
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.esp-idf-components")
-      }
-      """.trimIndent()
-    )
-
-    val vendorDir = File(testProjectDir, "vendor-components").apply { mkdirs() }
-
-    val appDir = File(testProjectDir, "app").apply { mkdirs() }
-    File(appDir, "main").mkdirs()
-    File(appDir, "main/main.c").writeText("void app_main(void) {}")
-    File(appDir, "build.gradle.kts").writeText(
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.esp-idf")
-      }
-      espIdf {
-        chip.set("esp32c3")
-        appVersion.set("1.0.0")
-        binaryName.set("test-fw.bin")
-        extraComponentDirs.from(rootProject.file("vendor-components"))
-      }
-      dependencies {
-        espComponents(project(":common-components"))
-      }
-      """.trimIndent()
-    )
-
     File(testProjectDir, "build.gradle.kts").delete()
-    File(testProjectDir, "settings.gradle.kts").writeText(
-      """
-      rootProject.name = "monorepo-test"
-      include(":common-components", ":app")
-      """.trimIndent()
-    )
+    val vendorDir = File(testProjectDir, "vendor-components").apply { mkdirs() }
+    val commonDir = File(testProjectDir, "common-components")
 
-    val runner = GradleRunner.create()
-      .withProjectDir(testProjectDir)
-      .withPluginClasspath()
-      .withEnvironment(customEnv)
-      .withArguments(":app:buildFirmware", "--configuration-cache")
+    copyFixture("fixtures/monorepo-project/settings.gradle.kts.txt", File(testProjectDir, "settings.gradle.kts"))
+    copyFixture(
+      "fixtures/monorepo-project/common-components/build.gradle.kts.txt",
+      File(commonDir, "build.gradle.kts")
+    )
+    val sharedComponentFile = copyFixture(
+      "fixtures/monorepo-project/common-components/example_component/example_component.c",
+      File(commonDir, "example_component/example_component.c")
+    )
+    copyFixture("fixtures/monorepo-project/app/build.gradle.kts.txt", File(testProjectDir, "app/build.gradle.kts"))
+    copyFixture("fixtures/monorepo-project/app/main/main.c", File(testProjectDir, "app/main/main.c"))
+
+    val runner = createRunner(":app:buildFirmware", "--configuration-cache")
 
     // when - first build
     val firstRun = runner.build()
 
     // then - both Gradle module and manual extraComponentDirs are passed to CMake
-    val expectedCommonPath = commonDir.absolutePath.replace('\\', '/')
-    val expectedVendorPath = vendorDir.absolutePath.replace('\\', '/')
+    val expectedCommonPath = commonDir.canonicalPath.replace('\\', '/')
+    val expectedVendorPath = vendorDir.canonicalPath.replace('\\', '/')
     assertEquals(TaskOutcome.SUCCESS, firstRun.task(":app:buildFirmware")?.outcome)
     assertTrue(
       firstRun.output.contains(
@@ -173,7 +110,7 @@ class EspIdfFunctionalTest {
     assertEquals(TaskOutcome.UP_TO_DATE, secondRun.task(":app:buildFirmware")?.outcome)
 
     // when - third build after modifying file in shared component module
-    sharedComponentFile.writeText("void mqtt_bus_init(void) { int v = 2; }")
+    sharedComponentFile.writeText("void example_component_init(void) { int v = 2; }")
     val thirdRun = runner.build()
 
     // then - cache is invalidated and firmware rebuilds
@@ -181,14 +118,10 @@ class EspIdfFunctionalTest {
   }
 
   @Test
-  @DisabledOnOs(OS.WINDOWS)
   fun `flashFirmware skips attachUsbWsl when autoAttach is disabled`() {
     // given
-    val runner = GradleRunner.create()
-      .withProjectDir(testProjectDir)
-      .withPluginClasspath()
-      .withEnvironment(customEnv)
-      .withArguments("flashFirmware", "--configuration-cache")
+    val runner = createRunner("flashFirmware", "--configuration-cache")
+    val expectedPort = PlatformStrategyFactory.detect().defaultPort
 
     // when
     val result = runner.build()
@@ -197,6 +130,23 @@ class EspIdfFunctionalTest {
     assertEquals(TaskOutcome.SKIPPED, result.task(":attachUsbWsl")?.outcome)
     assertEquals(TaskOutcome.SUCCESS, result.task(":buildFirmware")?.outcome)
     assertEquals(TaskOutcome.SUCCESS, result.task(":flashFirmware")?.outcome)
-    assertTrue(result.output.contains("MOCK_IDF_CALLED_WITH: -p /dev/ttyACM0 -b 921600 flash"))
+    assertTrue(result.output.contains("MOCK_IDF_CALLED_WITH: -p $expectedPort -b 921600 flash"))
+  }
+
+  private fun createRunner(vararg arguments: String): GradleRunner = GradleRunner.create()
+    .withProjectDir(testProjectDir)
+    .withPluginClasspath()
+    .withEnvironment(customEnv)
+    .withArguments(*arguments)
+
+  private fun copyFixture(resourcePath: String, targetFile: File): File {
+    val stream = requireNotNull(javaClass.classLoader.getResourceAsStream(resourcePath)) {
+      "Missing test resource: $resourcePath"
+    }
+    targetFile.parentFile?.mkdirs()
+    stream.use { input ->
+      targetFile.outputStream().use { output -> input.copyTo(output) }
+    }
+    return targetFile
   }
 }

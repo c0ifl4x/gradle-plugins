@@ -14,37 +14,10 @@ class WebEmbedFunctionalTest {
   @Test
   fun `automatically wires sibling ui buildWeb task to server processResources`() {
     // given
-    writeFile(
-      "settings.gradle.kts",
-      """
-      rootProject.name = "test-monorepo"
-      include(":service:ui", ":service:server")
-      """.trimIndent()
-    )
-    writeFile(
-      "service/ui/build.gradle.kts",
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.frontend-builder")
-      }
-      """.trimIndent()
-    )
-    writeFile(
-      "service/server/build.gradle.kts",
-      """
-      plugins {
-        java
-        id("pl.miloszgilga.gradle.web-embed")
-      }
-      """.trimIndent()
-    )
+    setupSiblingWiringProject(serverFixture = "fixtures/sibling-wiring/server-default.gradle.kts.txt")
 
     // when
-    val result = GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments(":service:server:processResources", "--dry-run")
-      .build()
+    val result = createRunner(":service:server:processResources", "--dry-run").build()
 
     // then
     assertTrue(result.output.contains(":service:ui:yarnInstall SKIPPED"))
@@ -55,41 +28,10 @@ class WebEmbedFunctionalTest {
   @Test
   fun `skips sibling ui wiring when autoWireSiblingUi is disabled`() {
     // given
-    writeFile(
-      "settings.gradle.kts",
-      """
-      rootProject.name = "test-monorepo"
-      include(":service:ui", ":service:server")
-      """.trimIndent()
-    )
-    writeFile(
-      "service/ui/build.gradle.kts",
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.frontend-builder")
-      }
-      """.trimIndent()
-    )
-    writeFile(
-      "service/server/build.gradle.kts",
-      """
-      plugins {
-        java
-        id("pl.miloszgilga.gradle.web-embed")
-      }
-
-      webEmbed {
-        autoWireSiblingUi.set(false)
-      }
-      """.trimIndent()
-    )
+    setupSiblingWiringProject(serverFixture = "fixtures/sibling-wiring/server-no-autowire.gradle.kts.txt")
 
     // when
-    val result = GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments(":service:server:processResources", "--dry-run")
-      .build()
+    val result = createRunner(":service:server:processResources", "--dry-run").build()
 
     // then
     assertFalse(result.output.contains(":service:ui:buildWeb"))
@@ -99,57 +41,10 @@ class WebEmbedFunctionalTest {
   @Test
   fun `embeds frontend artifacts into custom targetDir for explicit uiProject`() {
     // given
-    writeFile(
-      "settings.gradle.kts",
-      """
-      rootProject.name = "test-monorepo"
-      include(":custom-ui", ":backend")
-      """.trimIndent()
-    )
-    writeFile(
-      "custom-ui/build.gradle.kts",
-      """
-      val webResources by configurations.creating {
-        isCanBeConsumed = true
-        isCanBeResolved = false
-      }
-
-      val fakeBuildWeb = tasks.register("fakeBuildWeb") {
-        val outDir = layout.buildDirectory.dir("dist")
-        outputs.dir(outDir)
-        doLast {
-          val dir = outDir.get().asFile
-          dir.mkdirs()
-          dir.resolve("index.html").writeText("<h1>Hello HTML</h1>")
-        }
-      }
-
-      artifacts {
-        add(webResources.name, fakeBuildWeb)
-      }
-      """.trimIndent()
-    )
-    writeFile(
-      "backend/build.gradle.kts",
-      """
-      plugins {
-        java
-        id("pl.miloszgilga.gradle.web-embed")
-      }
-
-      webEmbed {
-        uiProject.set(":custom-ui")
-        targetDir.set("static/admin")
-      }
-      """.trimIndent()
-    )
+    setupExplicitUiProject(backendFixture = "fixtures/explicit-ui/backend-target-dir.gradle.kts.txt")
 
     // when
-    val result = GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments(":backend:processResources")
-      .build()
+    val result = createRunner(":backend:processResources").build()
 
     // then
     assertEquals(TaskOutcome.SUCCESS, result.task(":custom-ui:fakeBuildWeb")?.outcome)
@@ -163,37 +58,10 @@ class WebEmbedFunctionalTest {
   @Test
   fun `skips ui build and embedding when skipWebEmbed project property is passed`() {
     // given
-    writeFile(
-      "settings.gradle.kts",
-      """
-      rootProject.name = "test-monorepo"
-      include(":service:ui", ":service:server")
-      """.trimIndent()
-    )
-    writeFile(
-      "service/ui/build.gradle.kts",
-      """
-      plugins {
-        id("pl.miloszgilga.gradle.frontend-builder")
-      }
-      """.trimIndent()
-    )
-    writeFile(
-      "service/server/build.gradle.kts",
-      """
-      plugins {
-        java
-        id("pl.miloszgilga.gradle.web-embed")
-      }
-      """.trimIndent()
-    )
+    setupSiblingWiringProject(serverFixture = "fixtures/sibling-wiring/server-default.gradle.kts.txt")
 
     // when
-    val result = GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments(":service:server:processResources", "-PskipWebEmbed", "--dry-run")
-      .build()
+    val result = createRunner(":service:server:processResources", "-PskipWebEmbed", "--dry-run").build()
 
     // then
     assertFalse(result.output.contains(":service:ui:yarnInstall"))
@@ -204,57 +72,10 @@ class WebEmbedFunctionalTest {
   @Test
   fun `skips ui build and embedding when skip is enabled in extension DSL`() {
     // given
-    writeFile(
-      "settings.gradle.kts",
-      """
-      rootProject.name = "test-monorepo"
-      include(":custom-ui", ":backend")
-      """.trimIndent()
-    )
-    writeFile(
-      "custom-ui/build.gradle.kts",
-      """
-      val webResources by configurations.creating {
-        isCanBeConsumed = true
-        isCanBeResolved = false
-      }
-
-      val fakeBuildWeb = tasks.register("fakeBuildWeb") {
-        val outDir = layout.buildDirectory.dir("dist")
-        outputs.dir(outDir)
-        doLast {
-          val dir = outDir.get().asFile
-          dir.mkdirs()
-          dir.resolve("index.html").writeText("<h1>Should not be built</h1>")
-        }
-      }
-
-      artifacts {
-        add(webResources.name, fakeBuildWeb)
-      }
-      """.trimIndent()
-    )
-    writeFile(
-      "backend/build.gradle.kts",
-      """
-      plugins {
-        java
-        id("pl.miloszgilga.gradle.web-embed")
-      }
-
-      webEmbed {
-        uiProject.set(":custom-ui")
-        skip.set(true)
-      }
-      """.trimIndent()
-    )
+    setupExplicitUiProject(backendFixture = "fixtures/explicit-ui/backend-skip.gradle.kts.txt")
 
     // when
-    val result = GradleRunner.create()
-      .withProjectDir(projectDir)
-      .withPluginClasspath()
-      .withArguments(":backend:processResources")
-      .build()
+    val result = createRunner(":backend:processResources").build()
 
     // then
     assertNull(result.task(":custom-ui:fakeBuildWeb"))
@@ -262,9 +83,32 @@ class WebEmbedFunctionalTest {
     assertFalse(projectDir.resolve("backend/build/resources/main/webapp/index.html").exists())
   }
 
-  private fun writeFile(relativePath: String, content: String) {
-    val file = projectDir.resolve(relativePath)
-    file.parentFile.mkdirs()
-    file.writeText(content)
+  private fun setupSiblingWiringProject(serverFixture: String) {
+    copyFixture("fixtures/sibling-wiring/settings.gradle.kts.txt", "settings.gradle.kts")
+    copyFixture("fixtures/sibling-wiring/ui-build.gradle.kts.txt", "service/ui/build.gradle.kts")
+    copyFixture(serverFixture, "service/server/build.gradle.kts")
+  }
+
+  private fun setupExplicitUiProject(backendFixture: String) {
+    copyFixture("fixtures/explicit-ui/settings.gradle.kts.txt", "settings.gradle.kts")
+    copyFixture("fixtures/explicit-ui/custom-ui.gradle.kts.txt", "custom-ui/build.gradle.kts")
+    copyFixture(backendFixture, "backend/build.gradle.kts")
+  }
+
+  private fun createRunner(vararg arguments: String): GradleRunner = GradleRunner.create()
+    .withProjectDir(projectDir)
+    .withPluginClasspath()
+    .withArguments(*arguments)
+
+  private fun copyFixture(resourcePath: String, targetRelativePath: String) {
+    val stream = requireNotNull(javaClass.classLoader.getResourceAsStream(resourcePath)) {
+      "Missing test resource: $resourcePath"
+    }
+    val targetFile = projectDir.resolve(targetRelativePath).apply {
+      parentFile?.mkdirs()
+    }
+    stream.use { input ->
+      targetFile.outputStream().use { output -> input.copyTo(output) }
+    }
   }
 }

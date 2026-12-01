@@ -1,0 +1,2 @@
+rootProject.name = "monorepo-test"
+include(":common-components", ":app")

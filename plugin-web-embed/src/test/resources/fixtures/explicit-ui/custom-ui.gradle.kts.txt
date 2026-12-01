@@ -1,0 +1,18 @@
+val webResources by configurations.creating {
+  isCanBeConsumed = true
+  isCanBeResolved = false
+}
+
+val fakeBuildWeb = tasks.register("fakeBuildWeb") {
+  val outDir = layout.buildDirectory.dir("dist")
+  outputs.dir(outDir)
+  doLast {
+    val dir = outDir.get().asFile
+    dir.mkdirs()
+    dir.resolve("index.html").writeText("<h1>Hello HTML</h1>")
+  }
+}
+
+artifacts {
+  add(webResources.name, fakeBuildWeb)
+}

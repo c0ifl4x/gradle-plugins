@@ -1,0 +1,8 @@
+plugins {
+  java
+  id("pl.miloszgilga.gradle.web-embed")
+}
+
+webEmbed {
+  autoWireSiblingUi.set(false)
+}
